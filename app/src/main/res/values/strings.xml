@@ -1,6 +1,6 @@
 <resources>
     <string name="app_name">Vertical Rescue</string>
-    <string name="wallpaper_desc">A neon aerial rescue driven by your battery level.</string>
+    <string name="wallpaper_desc">Spider-Man and MJ draw closer as you charge. Lock and unlock to watch the rescue.</string>
     <style name="AppTheme" parent="@android:style/Theme.Material.NoActionBar">
         <item name="android:fontFamily">sans</item><item name="android:colorAccent">#AFC9FF</item>
         <item name="android:windowBackground">#0C0E14</item>

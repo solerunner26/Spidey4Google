@@ -1,6 +1,15 @@
-Vertical Rescue | Gemini Neon
+Vertical Rescue 2.0 | Pixel 10 Pro and newer, Android 17
 
-A battery-driven live wallpaper, charging screen saver, and interactive preview for Android 15 and 16. The supplied hero and MJ cutouts retain the reference camera angle. The masked lighting, web, specular pass, and HUD are drawn at the current surface resolution. Version 1.1 renders MJ from a new 964 × 1632 transparent sprite. Spider-Man uses the original 292 × 694 reference with cubic reconstruction and a fine, scale-aware suit texture.
+A battery-driven live wallpaper, charging screen saver and always-on outline for Google Pixel 10 Pro / 11 Pro on Android 17 (minimum Android 16, target API 37).
+
+What's new in 2.0
+- Sharper art: Spider-Man rebuilt at 3x resolution with the light halo removed; MJ made fully opaque. Both are pre-scaled to the exact screen size at runtime, with rim lighting and a specular sweep (tools/process_art.py regenerates the textures).
+- Real Spider-Man web: a twisted multi-fibre silk cord with loose fibrils, a sticky web splat on MJ's wrist, the line Spider-Man hangs from running off the top of the screen, frayed ends when it snaps, and a giant orb web in the background.
+- Battery distance: 100% = hands clasped, draining = they drift apart (and recede). Charging sends energy pulses down the web; at 15% or less while unplugged the web snaps.
+- Lock / unlock rescues: waking to the lock screen plays the dive catch (spider-sense, afterimage dive, catch burst). Unlocking plays the web rescue (web snaps, MJ falls, Spider-Man fires a new web and yanks her up). Both run at full display refresh rate.
+- Battery % shows on the lock screen and screen saver only, never on the home screen, so it never sits under app icons.
+- Dark, light or follow-system theme; the wallpaper tells the launcher which text colour to use.
+- Always-on outline: white line art on pure black, drawn when the system shows the wallpaper while dozing, and available as the charging screen saver style.
 
 Install the included build
 1. Copy app-debug.apk to your Pixel and open it using Files.

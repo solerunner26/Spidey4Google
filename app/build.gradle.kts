@@ -1,13 +1,13 @@
 plugins { id("com.android.application") }
 android {
     namespace = "studio.verticalrescue"
-    compileSdk = 36
+    compileSdk = 37
     defaultConfig {
         applicationId = "studio.verticalrescue"
-        minSdk = 35
-        targetSdk = 36
-        versionCode = 2
-        versionName = "1.1"
+        minSdk = 36
+        targetSdk = 37
+        versionCode = 3
+        versionName = "2.0"
     }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17

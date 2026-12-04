@@ -1,1 +1,5 @@
-<wallpaper xmlns:android="http://schemas.android.com/apk/res/android" android:thumbnail="@drawable/thumbnail" android:description="@string/wallpaper_desc" />
+<wallpaper xmlns:android="http://schemas.android.com/apk/res/android"
+    android:thumbnail="@drawable/thumbnail"
+    android:description="@string/wallpaper_desc"
+    android:settingsActivity="studio.verticalrescue.MainActivity"
+    android:supportsAmbientMode="true" />
