@@ -1,0 +1,8 @@
+<resources>
+    <string name="app_name">Vertical Rescue</string>
+    <string name="wallpaper_desc">A neon aerial rescue driven by your battery level.</string>
+    <style name="AppTheme" parent="@android:style/Theme.Material.NoActionBar">
+        <item name="android:fontFamily">sans</item><item name="android:colorAccent">#AFC9FF</item>
+        <item name="android:windowBackground">#0C0E14</item>
+    </style>
+</resources>
