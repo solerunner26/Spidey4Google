@@ -1,1 +1,3 @@
-<dream xmlns:android="http://schemas.android.com/apk/res/android" android:previewImage="@drawable/thumbnail" />
+<dream xmlns:android="http://schemas.android.com/apk/res/android"
+    android:previewImage="@drawable/thumbnail"
+    android:settingsActivity="studio.verticalrescue.MainActivity" />

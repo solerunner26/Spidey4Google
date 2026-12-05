@@ -2,6 +2,7 @@ package studio.verticalrescue
 
 import android.app.KeyguardManager
 import android.app.WallpaperColors
+import android.app.WallpaperManager
 import android.content.*
 import android.graphics.Color
 import android.os.Bundle
@@ -14,31 +15,34 @@ import android.view.Choreographer
 import android.view.SurfaceHolder
 
 /**
- * Home + lock screen live wallpaper.
- *  - Waking to the lock screen plays the dive-and-catch rescue.
- *  - Unlocking plays the web-shot rescue on the home screen.
- *  - When the display is dozing (always-on), only the white outline is drawn.
- *  - Battery text appears on the lock screen only, never over home-screen app icons.
+ * Pixel 10 Pro Home & Lock Screen Live Wallpaper Service.
+ *
+ * Key engineering guarantees:
+ * - Each Engine (Home, Lock, Picker Preview) owns its own RescueMotion timeline so Lock and Home
+ *   surfaces never steal or cancel each other's choreographies during keyguard transitions.
+ * - Uses Engine.wallpaperFlags (API 34+) alongside KeyguardManager so Lock-Screen-only AND
+ *   Home+Lock setups frame the rescue cleanly inside Pixel 10 Pro's safe zones.
+ * - Triggers Rescue.CATCH on screen wake, Rescue.WEB on unlock, and Rescue.SURGE the instant a
+ *   USB-C / Qi2 charger is connected!
  */
 class SpideyWallpaperService : WallpaperService() {
-    private val motion = RescueMotion()
     private val keyguard by lazy { getSystemService(KeyguardManager::class.java) }
     private val power by lazy { getSystemService(PowerManager::class.java) }
     private val engines = mutableSetOf<RescueEngine>()
-
-    private fun locked() = keyguard.isKeyguardLocked
-    private fun wake(now: Long) { if (locked()) motion.trigger(Rescue.CATCH, now); engines.forEach { it.kick() } }
-    private fun unlock(now: Long) { motion.trigger(Rescue.WEB, now); engines.forEach { it.kick() } }
 
     private val lockEvents = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
             val now = SystemClock.uptimeMillis()
             when (intent.action) {
-                Intent.ACTION_SCREEN_OFF -> { motion.reset(); engines.forEach { it.kick() } }
-                Intent.ACTION_SCREEN_ON -> wake(now)
-                Intent.ACTION_USER_PRESENT -> unlock(now)
+                Intent.ACTION_SCREEN_OFF -> engines.forEach { it.onScreenOff() }
+                Intent.ACTION_SCREEN_ON -> engines.forEach { it.onScreenWake(now) }
+                Intent.ACTION_USER_PRESENT -> engines.forEach { it.onUserUnlocked(now) }
             }
         }
+    }
+
+    private val prefListener = SharedPreferences.OnSharedPreferenceChangeListener { _, _ ->
+        engines.forEach { it.onPrefsChanged() }
     }
 
     override fun onCreate() {
@@ -48,26 +52,81 @@ class SpideyWallpaperService : WallpaperService() {
             addAction(Intent.ACTION_SCREEN_ON)
             addAction(Intent.ACTION_USER_PRESENT)
         }, Context.RECEIVER_NOT_EXPORTED)
+        Settings.of(this).registerOnSharedPreferenceChangeListener(prefListener)
     }
 
-    override fun onDestroy() { unregisterReceiver(lockEvents); super.onDestroy() }
+    override fun onDestroy() {
+        Settings.of(this).unregisterOnSharedPreferenceChangeListener(prefListener)
+        try { unregisterReceiver(lockEvents) } catch (_: IllegalArgumentException) {}
+        super.onDestroy()
+    }
+
     override fun onCreateEngine(): Engine = RescueEngine()
 
     private inner class RescueEngine : Engine() {
         private val handler = Handler(Looper.getMainLooper())
         private val renderer = SpideyNeonRenderer(this@SpideyWallpaperService)
-        private val source = PowerSource(this@SpideyWallpaperService)
+        private val motion = RescueMotion()
         private val effect = RescueMotion.Effect()
+        private val tilt = TiltTracker(this@SpideyWallpaperService)
+        private val source = PowerSource(this@SpideyWallpaperService) {
+            // Instant plasma surge animation whenever the user plugs in their Pixel 10 Pro!
+            motion.trigger(Rescue.SURGE, SystemClock.uptimeMillis())
+            kick()
+        }
+
         private var offset = 0
         private var visible = false
         private var surfaceReady = false
         private var ambient = false
         private var lastDark: Boolean? = null
         private var scheduled = false
+        private var previewPlayed = false
+
         private val tick = Runnable { scheduled = false; drawFrame() }
         private val vsync = Choreographer.FrameCallback { scheduled = false; drawFrame() }
 
-        fun kick() { if (visible && surfaceReady) { cancel(); drawFrame() } }
+        private fun isDedicatedLockEngine(): Boolean {
+            val flags = wallpaperFlags
+            return (flags and WallpaperManager.FLAG_LOCK) != 0 && (flags and WallpaperManager.FLAG_SYSTEM) == 0
+        }
+
+        private fun isShowingOnLockScreen(): Boolean = when {
+            isDedicatedLockEngine() -> true
+            isPreview -> (wallpaperFlags and WallpaperManager.FLAG_LOCK) != 0
+            else -> keyguard.isKeyguardLocked
+        }
+
+        private fun dozing() = ambient || !power.isInteractive
+
+        fun onScreenOff() {
+            motion.reset()
+            syncSensors()
+            kick()
+        }
+
+        fun onScreenWake(now: Long) {
+            if (isShowingOnLockScreen()) motion.trigger(Rescue.CATCH, now)
+            kick()
+        }
+
+        fun onUserUnlocked(now: Long) {
+            if (!isDedicatedLockEngine()) motion.trigger(Rescue.WEB, now)
+            kick()
+        }
+
+        fun onPrefsChanged() {
+            notifyColorsChanged()
+            syncSensors()
+            kick()
+        }
+
+        fun kick() {
+            if (visible && surfaceReady) {
+                cancel()
+                drawFrame()
+            }
+        }
 
         private fun cancel() {
             handler.removeCallbacks(tick)
@@ -75,88 +134,178 @@ class SpideyWallpaperService : WallpaperService() {
             scheduled = false
         }
 
-        private fun dozing() = ambient || !power.isInteractive
+        private fun syncSensors() {
+            val enableTilt = visible && surfaceReady && !dozing() &&
+                Settings.tiltParallax(this@SpideyWallpaperService) &&
+                !Settings.reducedMotion(this@SpideyWallpaperService)
+            tilt.setActive(enableTilt)
+        }
 
         private fun drawFrame() {
             if (!surfaceReady || !surfaceHolder.surface.isValid) return
             val now = SystemClock.uptimeMillis()
             val state = source.state
-            if (lastDark != state.dark) { lastDark = state.dark; notifyColorsChanged() }
-            val outline = !isPreview && dozing()
-            val lock = !isPreview && locked()
-            if (!isPreview && visible && !outline) motion.sample(now, effect) else { effect.kind = null; effect.progress = 0f }
+            if (lastDark != state.dark) {
+                lastDark = state.dark
+                notifyColorsChanged()
+            }
+
+            val reduced = Settings.reducedMotion(this@SpideyWallpaperService)
+            val isDoze = !isPreview && dozing()
+            val onLock = isShowingOnLockScreen()
+
+            if (visible && !isDoze && !reduced) {
+                motion.sample(now, effect)
+            } else {
+                effect.kind = null
+                effect.progress = 0f
+            }
+            tilt.step(now)
+
             val hud = when {
-                outline -> Hud.LOCK
-                lock && Settings.lockHud(this@SpideyWallpaperService) -> Hud.LOCK
+                isDoze -> Hud.LOCK
+                onLock && Settings.lockHud(this@SpideyWallpaperService) -> Hud.LOCK
                 else -> Hud.NONE
             }
+
             try {
                 val canvas = surfaceHolder.lockHardwareCanvas()
                 try {
-                    // Launchers sometimes request a scrolling surface wider than the display.
                     val viewport = if (isPreview) canvas.width else minOf(canvas.width, resources.displayMetrics.widthPixels)
                     canvas.save()
-                    canvas.translate((-offset).coerceIn(0, canvas.width - viewport).toFloat(), 0f)
-                    val drift = if (outline) ((now / 60000L) % 5 - 2) / 2f else 0f
-                    renderer.draw(canvas, state, viewport, canvas.height, hud, effect.kind, effect.progress, outline, drift)
+                    canvas.translate((-offset).coerceIn(0, (canvas.width - viewport).coerceAtLeast(0)).toFloat(), 0f)
+                    renderer.draw(
+                        c = canvas,
+                        state = state,
+                        width = viewport,
+                        height = canvas.height,
+                        hud = hud,
+                        rescue = effect.kind,
+                        progress = effect.progress,
+                        aodTarget = if (isDoze) 1f else 0f,
+                        tiltX = tilt.x,
+                        tiltY = tilt.y,
+                        showClock = isDoze,
+                        showGuides = false,
+                        reducedMotion = reduced
+                    )
                     canvas.restore()
-                } finally { surfaceHolder.unlockCanvasAndPost(canvas) }
-            } catch (_: IllegalStateException) { /* Surface teardown can race a frame. */ }
-            catch (_: IllegalArgumentException) { /* Invalidated surface. */ }
-            schedule(outline)
+                } finally {
+                    surfaceHolder.unlockCanvasAndPost(canvas)
+                }
+            } catch (_: IllegalStateException) {
+            } catch (_: IllegalArgumentException) {
+            }
+
+            schedule(isDoze, reduced, state.charging)
         }
 
-        private fun schedule(outline: Boolean) {
+        private fun schedule(isDoze: Boolean, reduced: Boolean, charging: Boolean) {
             if (!visible || !surfaceReady || scheduled) return
             scheduled = true
             when {
-                outline -> handler.postDelayed(tick, 60_000L)                    // always-on: one frame a minute
-                motion.busy -> Choreographer.getInstance().postFrameCallback(vsync) // rescues: full display rate
-                else -> handler.postDelayed(tick, 33L)                            // idle sway: ~30 fps
+                isDoze -> handler.postDelayed(tick, 30_000L)
+                reduced && !renderer.transitioning -> handler.postDelayed(tick, 2_000L)
+                motion.busy || renderer.transitioning -> Choreographer.getInstance().postFrameCallback(vsync)
+                // Smooth 60fps during active Lock Screen charging plasma pulses; power-thrifty 30fps on Home idle
+                charging && isShowingOnLockScreen() -> handler.postDelayed(tick, 16L)
+                else -> handler.postDelayed(tick, 33L)
             }
         }
 
         override fun onCreate(holder: SurfaceHolder) {
-            super.onCreate(holder); setOffsetNotificationsEnabled(true); engines += this
+            super.onCreate(holder)
+            setOffsetNotificationsEnabled(true)
+            engines += this
         }
 
         override fun onCommand(action: String?, x: Int, y: Int, z: Int, extras: Bundle?, resultRequested: Boolean): Bundle? {
             val now = SystemClock.uptimeMillis()
             when (action) {
-                "android.wallpaper.wakingup" -> wake(now)
-                "android.wallpaper.keyguardgoingaway" -> unlock(now)
-                "android.wallpaper.goingtosleep" -> { motion.reset(); kick() }
+                "android.wallpaper.wakingup" -> onScreenWake(now)
+                "android.wallpaper.keyguardgoingaway" -> onUserUnlocked(now)
+                "android.wallpaper.goingtosleep" -> onScreenOff()
             }
             return super.onCommand(action, x, y, z, extras, resultRequested)
         }
 
-        /** Called by the system on devices that let wallpapers render the always-on display. */
         @Suppress("unused")
         fun onAmbientModeChanged(inAmbientMode: Boolean, animationDuration: Long) {
             ambient = inAmbientMode
+            syncSensors()
             kick()
         }
 
         override fun onComputeColors(): WallpaperColors {
             val dark = Settings.isDark(this@SpideyWallpaperService)
-            val hints = if (dark) WallpaperColors.HINT_SUPPORTS_DARK_THEME else WallpaperColors.HINT_SUPPORTS_DARK_TEXT
-            return if (dark) WallpaperColors(Color.valueOf(0xff0b0d18.toInt()), Color.valueOf(0xffe11d48.toInt()), Color.valueOf(0xff0284c7.toInt()), hints)
-            else WallpaperColors(Color.valueOf(0xfff8fafc.toInt()), Color.valueOf(0xffe11d48.toInt()), Color.valueOf(0xff0284c7.toInt()), hints)
+            val hints = if (dark) WallpaperColors.HINT_SUPPORTS_DARK_THEME
+            else WallpaperColors.HINT_SUPPORTS_DARK_TEXT
+            return if (dark) {
+                WallpaperColors(
+                    Color.valueOf(0xff080a14.toInt()),
+                    Color.valueOf(0xffff2452.toInt()),
+                    Color.valueOf(0xff38bdf8.toInt()),
+                    hints
+                )
+            } else {
+                WallpaperColors(
+                    Color.valueOf(0xfff8fafc.toInt()),
+                    Color.valueOf(0xffe11d48.toInt()),
+                    Color.valueOf(0xff0284c7.toInt()),
+                    hints
+                )
+            }
         }
 
-        override fun onOffsetsChanged(xOffset: Float, yOffset: Float, xStep: Float, yStep: Float, xPixels: Int, yPixels: Int) { offset = xPixels }
+        override fun onOffsetsChanged(xOffset: Float, yOffset: Float, xStep: Float, yStep: Float, xPixels: Int, yPixels: Int) {
+            offset = xPixels
+        }
 
         override fun onVisibilityChanged(isVisible: Boolean) {
             visible = isVisible
-            if (isVisible) { source.start(); cancel(); drawFrame() } else { cancel(); source.stop() }
+            syncSensors()
+            if (isVisible) {
+                source.start()
+                if (isPreview && !previewPlayed) {
+                    previewPlayed = true
+                    motion.trigger(Rescue.CATCH, SystemClock.uptimeMillis())
+                }
+                cancel()
+                drawFrame()
+            } else {
+                cancel()
+                source.stop()
+            }
         }
 
         override fun onSurfaceChanged(holder: SurfaceHolder, format: Int, width: Int, height: Int) {
-            super.onSurfaceChanged(holder, format, width, height); surfaceReady = true; cancel(); drawFrame()
+            super.onSurfaceChanged(holder, format, width, height)
+            surfaceReady = true
+            syncSensors()
+            cancel()
+            drawFrame()
         }
 
-        override fun onSurfaceRedrawNeeded(holder: SurfaceHolder) { cancel(); drawFrame() }
-        override fun onSurfaceDestroyed(holder: SurfaceHolder) { surfaceReady = false; cancel(); super.onSurfaceDestroyed(holder) }
-        override fun onDestroy() { engines -= this; visible = false; surfaceReady = false; cancel(); source.stop(); super.onDestroy() }
+        override fun onSurfaceRedrawNeeded(holder: SurfaceHolder) {
+            cancel()
+            drawFrame()
+        }
+
+        override fun onSurfaceDestroyed(holder: SurfaceHolder) {
+            surfaceReady = false
+            syncSensors()
+            cancel()
+            super.onSurfaceDestroyed(holder)
+        }
+
+        override fun onDestroy() {
+            engines -= this
+            visible = false
+            surfaceReady = false
+            tilt.setActive(false)
+            cancel()
+            source.stop()
+            super.onDestroy()
+        }
     }
 }

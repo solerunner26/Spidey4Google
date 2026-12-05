@@ -1,4 +1,6 @@
 <wallpaper xmlns:android="http://schemas.android.com/apk/res/android"
     android:thumbnail="@drawable/thumbnail"
     android:description="@string/wallpaper_desc"
+    android:contextDescription="@string/wallpaper_context"
+    android:showMetadataInPreview="true"
     android:settingsActivity="studio.verticalrescue.MainActivity" />

@@ -1,8 +1,10 @@
 <resources>
     <string name="app_name">Vertical Rescue</string>
-    <string name="wallpaper_desc">Spider-Man and MJ draw closer as you charge. Lock and unlock to watch the rescue.</string>
+    <string name="wallpaper_desc">4K 3D-lit aerial rescue live wallpaper, charging AOD &amp; screen saver tuned for Pixel 10 Pro.</string>
+    <string name="wallpaper_context">Battery-reactive Gemini Neon rescue with Lock Screen catch, Unlock web-shot, and Charging AOD.</string>
     <style name="AppTheme" parent="@android:style/Theme.Material.NoActionBar">
-        <item name="android:fontFamily">sans</item><item name="android:colorAccent">#AFC9FF</item>
-        <item name="android:windowBackground">#0C0E14</item>
+        <item name="android:fontFamily">sans-serif</item>
+        <item name="android:colorAccent">#FF3864</item>
+        <item name="android:windowBackground">#06070C</item>
     </style>
 </resources>
