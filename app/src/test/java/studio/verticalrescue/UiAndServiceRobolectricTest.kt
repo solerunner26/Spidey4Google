@@ -81,5 +81,13 @@ class UiAndServiceRobolectricTest {
         val dreamController = Robolectric.buildService(SpideyDreamService::class.java).create()
         assertNotNull(dreamController.get())
         dreamController.destroy()
+
+        val aodController = Robolectric.buildActivity(ChargingAodActivity::class.java).setup()
+        assertNotNull(aodController.get().window.decorView)
+        aodController.pause().resume().destroy()
+
+        // Clock is OFF by default on Charging AOD so pure Spidey art is shown
+        assertFalse(Settings.aodClock(RuntimeEnvironment.getApplication()))
+        assertTrue(Settings.doubleTapLock(RuntimeEnvironment.getApplication()))
     }
 }

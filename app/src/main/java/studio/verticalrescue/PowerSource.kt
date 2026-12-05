@@ -120,6 +120,16 @@ internal object Settings {
     fun setTiltParallax(context: Context, value: Boolean) =
         of(context).edit().putBoolean("tilt_parallax", value).apply()
 
+    /** Digital clock on Charging AOD / Screen Saver — OFF by default so pure Spidey art is shown. */
+    fun aodClock(context: Context): Boolean = of(context).getBoolean("aod_clock", false)
+    fun setAodClock(context: Context, value: Boolean) =
+        of(context).edit().putBoolean("aod_clock", value).apply()
+
+    /** Double-tap empty Home Screen wallpaper to lock screen via Accessibility GLOBAL_ACTION_LOCK_SCREEN. */
+    fun doubleTapLock(context: Context): Boolean = of(context).getBoolean("double_tap_lock", true)
+    fun setDoubleTapLock(context: Context, value: Boolean) =
+        of(context).edit().putBoolean("double_tap_lock", value).apply()
+
     /** Respects Android system Accessibility -> Remove Animations. */
     fun reducedMotion(context: Context): Boolean = try {
         AndroidSettings.Global.getFloat(context.contentResolver, AndroidSettings.Global.ANIMATOR_DURATION_SCALE, 1f) == 0f

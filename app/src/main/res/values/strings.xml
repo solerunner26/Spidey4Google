@@ -1,7 +1,10 @@
 <resources>
     <string name="app_name">Vertical Rescue</string>
     <string name="wallpaper_desc">4K 3D-lit aerial rescue live wallpaper, charging AOD &amp; screen saver tuned for Pixel 10 Pro.</string>
-    <string name="wallpaper_context">Battery-reactive Gemini Neon rescue with Lock Screen catch, Unlock web-shot, and Charging AOD.</string>
+    <string name="wallpaper_context">Battery-reactive Gemini Neon rescue with Lock Screen catch, Unlock web-shot, Double-Tap Lock, and Charging AOD.</string>
+    <string name="lock_service_label">Vertical Rescue · Double-Tap Lock</string>
+    <string name="lock_service_desc">Locks your Pixel screen when you double-tap empty Home Screen wallpaper. Never reads screen content and keeps Fingerprint &amp; Face Unlock active.</string>
+    <string name="tile_aod_label">Spidey AOD</string>
     <style name="AppTheme" parent="@android:style/Theme.Material.NoActionBar">
         <item name="android:fontFamily">sans-serif</item>
         <item name="android:colorAccent">#FF3864</item>

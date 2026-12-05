@@ -198,7 +198,7 @@ class MainActivity : Activity() {
             Surface.SAVER -> if (saverMode == Settings.SAVER_AOD) 1f else 0f
             else -> 0f
         }
-        preview.showClock = surface == Surface.AOD || surface == Surface.SAVER
+        preview.showClock = (surface == Surface.AOD || surface == Surface.SAVER) && Settings.aodClock(this)
         preview.showSafeZoneGuides = showGuides && surface == Surface.LOCK
         val st = currentSimState()
         statusBadge?.text = st.status
@@ -599,9 +599,14 @@ class MainActivity : Activity() {
         // 4. Pixel 10 Pro Surface & Charging AOD Preferences Card
         val prefs = card()
         controls.addView(prefs)
-        prefs.addView(label("When Charging (Screen Saver / AOD Mode)", 13.2f, ink, medium = true))
+        val aodHeadRow = row()
+        aodHeadRow.addView(label("Charging AOD / Screen Saver Mode", 13.2f, ink, medium = true), LinearLayout.LayoutParams(0, -2, 1f))
+        aodHeadRow.addView(button("Launch AOD", 0, 11) {
+            startActivity(Intent(this, ChargingAodActivity::class.java))
+        }, dp(96), dp(30))
+        prefs.addView(aodHeadRow)
         prefs.addView(space(3))
-        prefs.addView(label("Enable in Pixel Settings → Display → Screen saver → While charging", 11.2f, muted))
+        prefs.addView(label("In Pixel Screen Saver settings: pick Vertical Rescue → While charging, and turn OFF “Low-light clock” so Pixel never replaces Spidey with a digital clock.", 11f, muted))
         prefs.addView(space(8))
 
         val saverModes = row()
@@ -646,6 +651,27 @@ class MainActivity : Activity() {
             prefs.addView(r, -1, -2)
         }
 
+        val lockServiceActive = SpideyLockAccessibilityService.isEnabled(this)
+        addToggle(
+            "Double-Tap Home to Lock Screen",
+            if (lockServiceActive) "Active · Double-tap empty Home wallpaper to lock (keeps Fingerprint & Face Unlock)"
+            else "Needs one-time Accessibility toggle · Tap to enable “Vertical Rescue · Double-Tap Lock”",
+            { Settings.doubleTapLock(this) && lockServiceActive },
+            { checked ->
+                Settings.setDoubleTapLock(this, checked)
+                if (checked && !SpideyLockAccessibilityService.isEnabled(this)) {
+                    launch(Intent(SystemSettings.ACTION_ACCESSIBILITY_SETTINGS))
+                }
+            }
+        )
+        prefs.addView(space(10))
+        addToggle(
+            "Show Digital Clock on AOD / Saver",
+            "Off by default so pure Spidey & MJ artwork fills your Charging AOD",
+            { Settings.aodClock(this) },
+            { Settings.setAodClock(this, it) }
+        )
+        prefs.addView(space(10))
         addToggle(
             "Lock Screen Battery Capsule",
             "Positioned safely below Pixel 10 Pro's ultrasonic fingerprint sensor",

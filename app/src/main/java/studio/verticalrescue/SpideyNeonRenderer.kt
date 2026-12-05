@@ -436,9 +436,10 @@ internal class SpideyNeonRenderer(private val context: Context) {
         // - AOD / Clock Saver: 0.225..0.815 clears Ambient Clock at top & Battery Pill at bottom!
         // - Hud.FULL: 0.055..0.790 gives maximum dramatic height above the embossed Battery HUD!
         // - Hud.NONE (Home Screen): 0.085..0.915 fills the open canvas gracefully!
-        val wantClock = showClock || aod > 0.15f
+        val wantClock = showClock
         val (bandTop, bandBot) = when {
             wantClock -> .225f to .815f
+            aod > 0.15f -> .110f to .835f
             hud == Hud.LOCK -> .212f to .738f
             hud == Hud.FULL -> .055f to .790f
             else -> .085f to .915f

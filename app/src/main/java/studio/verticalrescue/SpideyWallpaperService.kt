@@ -12,7 +12,10 @@ import android.os.PowerManager
 import android.os.SystemClock
 import android.service.wallpaper.WallpaperService
 import android.view.Choreographer
+import android.view.GestureDetector
+import android.view.MotionEvent
 import android.view.SurfaceHolder
+import android.widget.Toast
 
 /**
  * Pixel 10 Pro Home & Lock Screen Live Wallpaper Service.
@@ -85,6 +88,23 @@ class SpideyWallpaperService : WallpaperService() {
 
         private val tick = Runnable { scheduled = false; drawFrame() }
         private val vsync = Choreographer.FrameCallback { scheduled = false; drawFrame() }
+        private val gestureDetector = GestureDetector(
+            this@SpideyWallpaperService,
+            object : GestureDetector.SimpleOnGestureListener() {
+                override fun onDoubleTap(e: MotionEvent): Boolean {
+                    if (isPreview || isShowingOnLockScreen() || dozing()) return false
+                    if (!Settings.doubleTapLock(this@SpideyWallpaperService)) return false
+                    if (!SpideyLockAccessibilityService.lockScreen()) {
+                        Toast.makeText(
+                            this@SpideyWallpaperService,
+                            "Enable “Vertical Rescue · Double-Tap Lock” in Accessibility settings",
+                            Toast.LENGTH_SHORT
+                        ).show()
+                    }
+                    return true
+                }
+            }
+        )
 
         private fun isDedicatedLockEngine(): Boolean {
             val flags = wallpaperFlags
@@ -185,7 +205,7 @@ class SpideyWallpaperService : WallpaperService() {
                         aodTarget = if (isDoze) 1f else 0f,
                         tiltX = tilt.x,
                         tiltY = tilt.y,
-                        showClock = isDoze,
+                        showClock = isDoze && Settings.aodClock(this@SpideyWallpaperService),
                         showGuides = false,
                         reducedMotion = reduced
                     )
@@ -216,7 +236,13 @@ class SpideyWallpaperService : WallpaperService() {
         override fun onCreate(holder: SurfaceHolder) {
             super.onCreate(holder)
             setOffsetNotificationsEnabled(true)
+            setTouchEventsEnabled(true)
             engines += this
+        }
+
+        override fun onTouchEvent(event: MotionEvent) {
+            gestureDetector.onTouchEvent(event)
+            super.onTouchEvent(event)
         }
 
         override fun onCommand(action: String?, x: Int, y: Int, z: Int, extras: Bundle?, resultRequested: Boolean): Bundle? {

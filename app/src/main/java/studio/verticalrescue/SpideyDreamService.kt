@@ -36,7 +36,7 @@ class SpideyDreamService : DreamService() {
         if (!::scene.isInitialized) return
         handler.removeCallbacks(enterAodRunnable)
         scene.hud = Hud.FULL
-        scene.showClock = true
+        scene.showClock = Settings.aodClock(this)
         when (Settings.saverMode(this)) {
             Settings.SAVER_AOD -> {
                 isScreenBright = false
@@ -61,6 +61,7 @@ class SpideyDreamService : DreamService() {
         super.onAttachedToWindow()
         isInteractive = false
         isFullscreen = true
+        window?.addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         source = PowerSource(this) {
             // Re-wake Neon showcase briefly if charger reconnects
             if (Settings.saverMode(this) != Settings.SAVER_AOD) {
