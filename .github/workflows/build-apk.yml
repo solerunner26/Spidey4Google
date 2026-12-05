@@ -1,8 +1,8 @@
-name: Build & Release Android APK
+name: Build & Publish Final Release APK
 on:
   push:
     branches: [main]
-    tags: ['v*']
+    tags: ['v[0-9]*.[0-9]*.[0-9]*']
   pull_request:
   workflow_dispatch:
 
@@ -10,7 +10,7 @@ permissions:
   contents: write
 
 jobs:
-  apk:
+  release-apk:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -19,22 +19,43 @@ jobs:
           distribution: temurin
           java-version: '21'
       - uses: android-actions/setup-android@v3
-      - run: sdkmanager "platforms;android-36" "build-tools;36.0.0"
-      - run: chmod +x gradlew && ./gradlew --no-daemon testDebugUnitTest lintDebug :app:assembleDebug
-      - run: cp app/build/outputs/apk/debug/app-debug.apk Vertical-Rescue-v3.0-Pixel10Pro.apk
+      - run: sdkmanager "platforms;android-37.0" "build-tools;36.0.0"
+
+      - name: Restore Release Signing Keystore
+        if: env.SIGNING_KEY_BASE64 != ''
+        env:
+          SIGNING_KEY_BASE64: ${{ secrets.SIGNING_KEY_BASE64 }}
+        run: |
+          mkdir -p keystore
+          echo "$SIGNING_KEY_BASE64" | base64 -d > keystore/release.keystore
+
+      - name: Read Semantic Version
+        id: ver
+        run: |
+          source version.properties
+          VER="${VERSION_MAJOR}.${VERSION_MINOR}.${VERSION_PATCH}"
+          echo "version=$VER" >> "$GITHUB_OUTPUT"
+          echo "apk=VerticalRescue-v${VER}-Pixel10Pro-release.apk" >> "$GITHUB_OUTPUT"
+
+      - name: Run Full Test Suite, Lint & Assemble Final Release APK
+        run: |
+          chmod +x gradlew
+          ./gradlew --no-daemon testDebugUnitTest lintRelease :app:assembleRelease
+          RAW_APK=$(find app/build/outputs/apk/release -name "*.apk" | head -n 1)
+          cp "$RAW_APK" "${{ steps.ver.outputs.apk }}"
+
       - uses: actions/upload-artifact@v4
         with:
-          name: Vertical-Rescue-v3.0-Pixel10Pro
-          path: |
-            app/build/outputs/apk/debug/app-debug.apk
-            Vertical-Rescue-v3.0-Pixel10Pro.apk
+          name: VerticalRescue-v${{ steps.ver.outputs.version }}-release
+          path: ${{ steps.ver.outputs.apk }}
           if-no-files-found: error
-      - name: Publish GitHub Release on Tag
-        if: startsWith(github.ref, 'refs/tags/v')
+
+      - name: Publish Final GitHub Release on Semantic Version Tag
+        if: startsWith(github.ref, 'refs/tags/v') && !contains(github.ref, '-')
         uses: softprops/action-gh-release@v2
         with:
-          name: Vertical Rescue ${{ github.ref_name }} — Google Pixel 10 Pro Edition
+          name: Vertical Rescue ${{ github.ref_name }} (Final Release — Pixel 10 Pro)
+          draft: false
+          prerelease: false
           generate_release_notes: true
-          files: |
-            Vertical-Rescue-v3.0-Pixel10Pro.apk
-            downloads/app-debug.apk
+          files: ${{ steps.ver.outputs.apk }}

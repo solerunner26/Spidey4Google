@@ -1,6 +1,6 @@
-Vertical Rescue 3.0 — Gemini Neon (Google Pixel 10 Pro Edition)
+Vertical Rescue 3.1.0 — Gemini Neon (Google Pixel 10 Pro · Android 14–18 Beta 1)
 
-A battery-reactive 4K 3D-lit Live Wallpaper, Smart Hybrid Screen Saver, and True Black Charging AOD engineered for Google Pixel 10 Pro (1280 x 2856 20:9 Super Actua OLED, Android 14 / 15 / 16+).
+A battery-reactive 4K 3D-lit Live Wallpaper, Smart Hybrid Screen Saver, True Black Charging AOD, and In-App GitHub Self-Updater engineered for Google Pixel 10 Pro (1280 x 2856 20:9 Super Actua OLED, Android 14 / 15 / 16 / 17 / 18 Beta 1 DP2.261120.006).
 
 Pixel 10 Pro Setup (Lock Screen Wallpaper + Screen Saver + Charging AOD)
 1. Copy downloads/app-debug.apk to your Pixel 10 Pro and install it via Files.

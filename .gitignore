@@ -6,3 +6,6 @@ local.properties
 *.iml
 __pycache__/
 .venv/
+keystore/
+*.keystore
+*.jks

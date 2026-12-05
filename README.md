@@ -1,6 +1,6 @@
-# Spidey4Google — Vertical Rescue 3.0 (Pixel 10 Pro Edition)
+# Spidey4Google — Vertical Rescue 3.1.0 (Pixel 10 Pro · Android 14–18 Beta 1)
 
-A **4K 3D-relief normal-mapped** Live Wallpaper, Smart Hybrid Screen Saver, and **True Black Charging AOD** built specifically for **Google Pixel 10 Pro** (`1280 × 2856` 20:9 Super Actua LTPO OLED, Android 14–16+).
+A **4K 3D-relief normal-mapped** Live Wallpaper, Smart Hybrid Screen Saver, **True Black Charging AOD**, and **In-App GitHub Self-Updater** built for **Google Pixel 10 Pro** (`1280 × 2856` 20:9 Super Actua LTPO OLED, verified for **Android 14–18 Beta 1 / DP2.261120.006**).
 
 ### Highlights in 3.0
 - **4K-Class Character Remaster & 3D GLB Relief Shading:** Zero-halo `1168 × 2776` Spider-Man (raised gunmetal web seams, 3D ballistic hex weave, silver micro-mesh lenses) + `1301 × 2203` Nano Banana color-fused MJ, paired with real 3D surface normal maps (`hero_norm`, `mj_norm`) extracted from the sculpted `.glb` relief meshes.
